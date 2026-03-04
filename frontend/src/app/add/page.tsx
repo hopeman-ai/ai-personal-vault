@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API = process.env.NEXT_PUBLIC_API_URL || "";
+const MAX_CHARS = 50000;
 
 const PLATFORMS = ["NOTES", "KAKAO", "OTHER"] as const;
 const CONTENT_TYPES = [
@@ -25,32 +26,72 @@ export default function AddPage() {
   const [contentType, setContentType] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState(false);
+
+  const charCount = rawContent.length;
+  const isOverLimit = charCount > MAX_CHARS;
 
   const handleSubmit = async () => {
-    if (!rawContent.trim()) return;
+    const trimmed = rawContent.trim();
+    if (!trimmed) {
+      setError("Please paste some content first.");
+      return;
+    }
+    if (isOverLimit) {
+      setError(`Content exceeds ${MAX_CHARS.toLocaleString()} character limit. Please shorten it.`);
+      return;
+    }
+    if (!API) {
+      setError("Backend not configured. Set NEXT_PUBLIC_API_URL.");
+      return;
+    }
+
     setSubmitting(true);
     setError("");
+    setSuccess(false);
 
     try {
+      const payload = {
+        raw_content: trimmed,
+        platform,
+        source_group: sourceGroup.trim() || "",
+        content_type: contentType || "",
+      };
+
+      console.log("[Vault] Submitting:", {
+        chars: trimmed.length,
+        platform,
+        source_group: payload.source_group,
+        content_type: payload.content_type,
+      });
+
       const res = await fetch(`${API}/api/items`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          raw_content: rawContent.trim(),
-          platform,
-          source_group: sourceGroup || null,
-          content_type: contentType || null,
-        }),
+        body: JSON.stringify(payload),
       });
 
+      const data = await res.json().catch(() => null);
+      console.log("[Vault] Response status:", res.status, "data:", data);
+
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.detail || "Failed to save");
+        const errMsg =
+          data?.error || data?.detail || `Server error (${res.status})`;
+        throw new Error(errMsg);
       }
 
-      router.push("/");
+      // Success
+      setSuccess(true);
+      setRawContent("");
+      setSourceGroup("");
+      setContentType("");
+
+      // Navigate to dashboard after short delay to show success
+      setTimeout(() => router.push("/"), 1200);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      const msg = e instanceof Error ? e.message : "Unknown error occurred";
+      console.error("[Vault] Submit failed:", msg);
+      setError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -68,14 +109,27 @@ export default function AddPage() {
         <textarea
           value={rawContent}
           onChange={(e) => setRawContent(e.target.value)}
-          placeholder="Paste from Notes, KakaoTalk, or anywhere..."
-          rows={10}
-          className="input-field resize-none"
+          placeholder="Paste from Notes, KakaoTalk, Facebook, PDF, or anywhere..."
+          rows={12}
+          className="input-field resize-y"
           autoFocus
         />
-        <p className="mt-1 text-right text-[10px] text-gray-400">
-          {rawContent.length} chars
-        </p>
+        <div className="mt-1 flex items-center justify-between">
+          <span className="text-[10px] text-gray-400">
+            Long text is auto-truncated for AI analysis, but full text is always saved.
+          </span>
+          <span
+            className={`text-[10px] font-medium ${
+              isOverLimit
+                ? "text-red-500"
+                : charCount > MAX_CHARS * 0.9
+                  ? "text-amber-500"
+                  : "text-gray-400"
+            }`}
+          >
+            {charCount.toLocaleString()} / {MAX_CHARS.toLocaleString()}
+          </span>
+        </div>
       </div>
 
       {/* Platform selector */}
@@ -138,15 +192,29 @@ export default function AddPage() {
 
       {/* Error */}
       {error && (
-        <div className="rounded-xl bg-red-50 px-4 py-3 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">
-          {error}
+        <div className="rounded-xl bg-red-50 px-4 py-3 dark:bg-red-900/20">
+          <p className="text-xs font-medium text-red-600 dark:text-red-400">
+            {error}
+          </p>
+          <p className="mt-1 text-[10px] text-red-400 dark:text-red-500">
+            If the error persists, try shortening the content or check the backend logs.
+          </p>
+        </div>
+      )}
+
+      {/* Success */}
+      {success && (
+        <div className="rounded-xl bg-green-50 px-4 py-3 dark:bg-green-900/20">
+          <p className="text-xs font-medium text-green-600 dark:text-green-400">
+            Saved successfully! Redirecting to dashboard...
+          </p>
         </div>
       )}
 
       {/* Submit */}
       <button
         onClick={handleSubmit}
-        disabled={!rawContent.trim() || submitting}
+        disabled={!rawContent.trim() || submitting || isOverLimit}
         className="btn-primary w-full"
       >
         {submitting ? (

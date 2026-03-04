@@ -6,14 +6,14 @@ export interface KnowledgeItem {
   id: number;
   title: string;
   raw_content: string;
-  summary: string | null;
-  category: string | null;
+  summary: string;
+  category: string;
   tags: string[];
-  difficulty: string | null;
-  importance_score: number | null;
+  difficulty: string;
+  importance_score: number;
   platform: string;
-  source_group: string | null;
-  content_type: string | null;
+  source_group: string;
+  content_type: string;
   created_at: string;
   updated_at: string;
 }
@@ -25,14 +25,26 @@ const platformColors: Record<string, string> = {
 };
 
 const difficultyColors: Record<string, string> = {
+  Beginner: "text-green-600 dark:text-green-400",
+  Intermediate: "text-blue-600 dark:text-blue-400",
+  Advanced: "text-orange-600 dark:text-orange-400",
+  // legacy lowercase support
   beginner: "text-green-600 dark:text-green-400",
   intermediate: "text-blue-600 dark:text-blue-400",
   advanced: "text-orange-600 dark:text-orange-400",
-  expert: "text-red-600 dark:text-red-400",
+};
+
+const scoreLabels: Record<number, { text: string; color: string }> = {
+  1: { text: "Low", color: "text-gray-400" },
+  2: { text: "Minor", color: "text-blue-400" },
+  3: { text: "Medium", color: "text-yellow-500" },
+  4: { text: "High", color: "text-orange-500" },
+  5: { text: "Critical", color: "text-red-500" },
 };
 
 export default function KnowledgeCard({ item }: { item: KnowledgeItem }) {
-  const importance = item.importance_score ?? 0;
+  const score = item.importance_score || 3;
+  const scoreInfo = scoreLabels[score] || scoreLabels[3];
 
   return (
     <Link href={`/item/${item.id}`}>
@@ -59,7 +71,7 @@ export default function KnowledgeCard({ item }: { item: KnowledgeItem }) {
         )}
 
         {/* Tags */}
-        {item.tags.length > 0 && (
+        {item.tags && item.tags.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {item.tags.slice(0, 5).map((tag) => (
               <span
@@ -87,12 +99,19 @@ export default function KnowledgeCard({ item }: { item: KnowledgeItem }) {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1">
-              <div
-                className="h-1.5 rounded-full bg-vault-500"
-                style={{ width: `${importance * 40}px` }}
-              />
-              <span>{Math.round(importance * 100)}%</span>
+            {/* Star rating */}
+            <div className="flex items-center gap-0.5">
+              {[1, 2, 3, 4, 5].map((s) => (
+                <div
+                  key={s}
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    s <= score ? "bg-vault-500" : "bg-gray-200 dark:bg-gray-700"
+                  }`}
+                />
+              ))}
+              <span className={`ml-1 font-medium ${scoreInfo.color}`}>
+                {scoreInfo.text}
+              </span>
             </div>
             <span>
               {new Date(item.created_at).toLocaleDateString("ko-KR", {

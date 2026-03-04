@@ -115,19 +115,23 @@ export default function ItemDetail() {
         </div>
       )}
 
-      {/* Importance bar */}
+      {/* Importance score */}
       <div className="card flex items-center gap-3">
         <span className="text-xs font-medium text-gray-500">Importance</span>
-        <div className="flex-1">
-          <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+        <div className="flex items-center gap-1">
+          {[1, 2, 3, 4, 5].map((s) => (
             <div
-              className="h-full rounded-full bg-vault-500 transition-all"
-              style={{ width: `${(item.importance_score ?? 0) * 100}%` }}
+              key={s}
+              className={`h-3 w-3 rounded-full ${
+                s <= (item.importance_score || 3)
+                  ? "bg-vault-500"
+                  : "bg-gray-200 dark:bg-gray-700"
+              }`}
             />
-          </div>
+          ))}
         </div>
         <span className="text-xs font-bold text-vault-600">
-          {Math.round((item.importance_score ?? 0) * 100)}%
+          {item.importance_score || 3} / 5
         </span>
       </div>
 
